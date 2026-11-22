@@ -1,5 +1,9 @@
 import { NextFunction,Request,Response } from "express";
-import {cacheProvider} from "./init"
+import { container } from "tsyringe";
+import { ICacheProvider } from "../../pkg/cache/cache.interface";
+import { TOKENS } from "../di/tokens";
+
+const cacheProvider = container.resolve<ICacheProvider>(TOKENS.cacheProvider)
 
 export function withCache(ttl = 3600) {
     return async (req:Request,res:Response,next:NextFunction) =>{

@@ -1,30 +1,35 @@
-import { s3CloudProvider } from './../../../lib/cloud/init';
 import type { CloudFile, ICloudProvider } from "../../../pkg/cloud/cloud.interface";
-import userRepository from '../repository/user.repository';
-import followRepository from '../repository/follow.repository';
+import { UserRepository } from '../repository/user.repository';
+import { FollowRepository } from '../repository/follow.repository';
 import { alreadyFollowing, cannotFollowSelf, followRequestNotFound, userNotExist } from '../errors';
 import { AppError } from '../../../lib/error/error';
 import { Gender } from '../../auth/enum';
 import { Types } from 'mongoose';
 import { IUser } from '../interface/user.interface';
+import type { PresignedUploadFile } from "../../../pkg/cloud/cloud.interface";
+import { inject, injectable } from 'tsyringe';
+import { TOKENS } from '../../../lib/di/tokens';
 
-class UserService{
-    private readonly cloudProvider:ICloudProvider = s3CloudProvider;
-    private readonly userRepository = userRepository;
+@injectable()
+export class UserService{
+    constructor(
+        @inject(TOKENS.cloudProvider) private readonly cloudProvider: ICloudProvider,
+        @inject(TOKENS.userRepository) private readonly userRepository: UserRepository,
+        @inject(TOKENS.followRepository) private readonly followRepository: FollowRepository
+    ) {}
 
     private getObjectId = (id:string)=>{
         if(!Types.ObjectId.isValid(id)) throw new AppError("Invalid user ID",400);
         return new Types.ObjectId(id);
     }
-
     getMyProfile = async(userId:string)=>{
         const user = await this.userRepository.getOne({_id:this.getObjectId(userId)});
         if(!user) throw userNotExist;
         const userData = user.toObject();
         delete userData.password;
         const [followersCount,followingCount] = await Promise.all([
-            followRepository.countFollowers(this.getObjectId(userId)),
-            followRepository.countFollowing(this.getObjectId(userId))
+            this.followRepository.countFollowers(this.getObjectId(userId)),
+            this.followRepository.countFollowing(this.getObjectId(userId))
         ]);
         return {...userData,followersCount,followingCount};
     }
@@ -36,12 +41,12 @@ class UserService{
         if(!user) throw userNotExist;
 
         const isOwnProfile = targetId.equals(currentUserId);
-        const relation = isOwnProfile ? null : await followRepository.find(currentUserId,targetId);
+        const relation = isOwnProfile ? null : await this.followRepository.find(currentUserId,targetId);
         const isFollowing = relation?.status === "accepted";
         const restricted = user.isPrivate === true && !isOwnProfile && !isFollowing;
         const [followersCount,followingCount] = await Promise.all([
-            followRepository.countFollowers(targetId),
-            followRepository.countFollowing(targetId)
+            this.followRepository.countFollowers(targetId),
+            this.followRepository.countFollowing(targetId)
         ]);
         const profile = {
             id:user._id.toString(),
@@ -124,12 +129,12 @@ class UserService{
         const targetUser = await this.userRepository.getOne({_id:followeeId});
         if(!targetUser) throw userNotExist;
 
-        const existingFollow = await followRepository.find(followerId,followeeId);
+        const existingFollow = await this.followRepository.find(followerId,followeeId);
         if(existingFollow?.status === "accepted") throw alreadyFollowing;
         if(existingFollow?.status === "pending") return {status:"pending"};
 
         const status = targetUser.isPrivate === true ? "pending" : "accepted";
-        await followRepository.create(followerId,followeeId,status);
+        await this.followRepository.create(followerId,followeeId,status);
         return {status};
     }
 
@@ -137,12 +142,12 @@ class UserService{
         const followerId = this.getObjectId(userId);
         const followeeId = this.getObjectId(targetUserId);
         if(followerId.equals(followeeId)) throw cannotFollowSelf;
-        await followRepository.remove(followerId,followeeId);
+        await this.followRepository.remove(followerId,followeeId);
         return {unfollowed:true};
     }
 
     getFollowRequests = async(userId:string)=>{
-        const pendingRequests = await followRepository.getPendingRequests(this.getObjectId(userId));
+        const pendingRequests = await this.followRepository.getPendingRequests(this.getObjectId(userId));
         const userIds = pendingRequests.map((request)=>request.followerId);
         const profiles = await this.userRepository.findBasicProfiles(userIds);
         const profileById = new Map(profiles.map((profile)=>[profile._id.toString(),profile]));
@@ -156,8 +161,8 @@ class UserService{
         const followerId = this.getObjectId(followerUserId);
         const followeeId = this.getObjectId(userId);
         const request = accept
-            ? await followRepository.acceptRequest(followerId,followeeId)
-            : await followRepository.declineRequest(followerId,followeeId);
+            ? await this.followRepository.acceptRequest(followerId,followeeId)
+            : await this.followRepository.declineRequest(followerId,followeeId);
         if(!request) throw followRequestNotFound;
         return {status:accept ? "accepted" : "declined"};
     }
@@ -171,8 +176,12 @@ class UserService{
 
     getSuggestions = async(userId:string)=>{
         const currentUserId = this.getObjectId(userId);
-        const followingIds = await followRepository.getFollowingIds(currentUserId);
+        const followingIds = await this.followRepository.getFollowingIds(currentUserId);
         return this.userRepository.searchByUserName("",currentUserId,followingIds);
+    }
+
+    generatePresignedUrl = async (file:PresignedUploadFile,userId:string)=>{
+        return await  this.cloudProvider.generatePresignedUrl(file,`users/${userId}`);
     }
 
     uploadProfilePicture = async (file:CloudFile,userId:string)=>{
@@ -215,6 +224,3 @@ class UserService{
         return user;
     }
 }
-
-export default new UserService();
-

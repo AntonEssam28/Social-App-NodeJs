@@ -2,8 +2,11 @@ import { IUser } from "../../app/user/interface/user.interface";
 import { User } from "../../app/user/model/user.model";
 import { DeleteResult, HydratedDocument, Model, QueryFilter, QueryOptions, Types } from "mongoose";
 
-export abstract class AbstractRepository<T> {
-    protected constructor(private readonly model:Model<T>){
+export abstract class AbstractRepository<
+    T,
+    TModel extends Model<T, any, any, any, any, any, any> = Model<T>
+> {
+    protected constructor(private readonly model:TModel){
 
     }
     async create(data:T): Promise<HydratedDocument<T>>{

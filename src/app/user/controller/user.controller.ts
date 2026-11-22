@@ -1,9 +1,14 @@
 import { NextFunction, Request, Response } from "express";
 import { AppError } from "../../../lib/error/error";
-import userService from "../service/user.service";
+import { UserService } from "../service/user.service";
+import { inject, injectable } from "tsyringe";
+import { TOKENS } from "../../../lib/di/tokens";
 
-class UserController {
-    private readonly userService = userService;
+@injectable()
+export class UserController {
+    constructor(
+        @inject(TOKENS.userService) private readonly userService: UserService
+    ) {}
 
     private getUserId = (req:Request)=>{
         const userId = req.user?.id;
@@ -153,6 +158,32 @@ class UserController {
         }
     };
 
+    generatePresignedUrl =  async (req: Request, res: Response, next: NextFunction)=>{
+        try{
+            const {fileName,contentType} = req.body ?? {};
+            if (typeof fileName !== "string" || fileName.trim().length === 0) {
+                throw new AppError("fileName is required",400);
+            }
+            if (typeof contentType !== "string" || !contentType.startsWith("image/")) {
+                throw new AppError("contentType must be an image MIME type",400);
+            }
+
+            const userId = this.getUserId(req);
+            const url = await this.userService.generatePresignedUrl({
+                mimetype: contentType,
+                originalname: fileName.trim()
+            }, userId);
+
+            res.status(200).json({
+                message:"Presigned upload URL generated successfully",
+                success:true,
+                data:{uploadUrl:url}
+            });
+        }catch(error){
+            next(error)
+        }
+    }
+
     deleteProfilePicture = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const user = await this.userService.deleteProfilePicture(this.getUserId(req));
@@ -166,5 +197,3 @@ class UserController {
         }
     };
 }
-
-export default new UserController();

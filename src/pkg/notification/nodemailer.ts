@@ -1,5 +1,6 @@
 import {createTransport, Transport, Transporter} from 'nodemailer'
-import { MailProvider } from './mail.interface';
+import { INotificationProvider } from './notification.interface';
+import { injectable } from "tsyringe";
 
 interface INodeMailerConfig{
     host:string,
@@ -9,7 +10,8 @@ interface INodeMailerConfig{
     fromEmail:string,
 }
 
-export class NodeMailerProvider implements MailProvider{
+@injectable()
+export class NodeMailerProvider implements INotificationProvider{
     private client:Transporter;
     private readonly fromEmail:string;
 
@@ -27,12 +29,12 @@ export class NodeMailerProvider implements MailProvider{
 
     }
 
-    async send(email:string, subject:string, html:string) {
+    async send(to:string, title:string, body:string) {
         await this.client.sendMail({
             from:this.fromEmail,
-            to:email,
-            subject:subject,
-            html:html
+            to:to,
+            subject:title,
+            html:body
         });
 }
 }

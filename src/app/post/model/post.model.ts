@@ -5,7 +5,10 @@ export interface IPost {
     userId: Types.ObjectId;
     commentsCount: number;
     reactionsCount: number;
-    allowsComents: boolean;
+    allowsComments: boolean;
+    isDeleted?: boolean;
+    createdAt?: Date;
+    updatedAt?: Date;
 }
 
 const schema = new Schema<IPost>({
@@ -28,7 +31,15 @@ const schema = new Schema<IPost>({
     reactionsCount:{
         type:Number,
         default:0
+    },
+    allowsComments:{
+        type:Boolean,
+        default:true
+    },
+    isDeleted:{
+        type:Boolean,
+        default:false
     }
-})
+}, { timestamps:true })
 
-export const Post = model('Post',schema)
+export const Post = model<IPost>('Post',schema)

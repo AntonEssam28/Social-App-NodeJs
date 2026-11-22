@@ -1,5 +1,6 @@
 import Redis from 'ioredis';
 import { ICacheProvider } from './cache.interface';
+import { injectable } from "tsyringe";
 
 interface IRedisConfig{
     host:string,
@@ -7,6 +8,7 @@ interface IRedisConfig{
     password:string
 }
 
+@injectable()
 export class RedisCacheProvider implements ICacheProvider {
     private readonly client:any;
 

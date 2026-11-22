@@ -2,17 +2,19 @@ import {IUser} from "../interface/user.interface";
 import {User, UserDocument} from "../model/user.model";
 import {AbstractRepository} from "../../../lib/db/abstract.repository";
 import { HydratedDocument, Types } from "mongoose";
+import { injectable } from "tsyringe";
 
 
 //T>>IUser
 //model>>User
 
-class userRepository extends AbstractRepository<IUser>{
+@injectable()
+
+export class UserRepository extends AbstractRepository<IUser, typeof User>{
 
     constructor(){
         super(User)
     }
-    
     async findByEmail(email:string):Promise<UserDocument| null>{
         return User.findOne({email:email})
     }
@@ -33,6 +35,3 @@ class userRepository extends AbstractRepository<IUser>{
             .lean();
     }
 }
-
-//singleton
-export default new userRepository();

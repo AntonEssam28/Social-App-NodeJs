@@ -1,11 +1,12 @@
 import { Types } from "mongoose";
 import { Follow, FollowStatus } from "../model/follow.model";
+import { injectable } from "tsyringe";
 
-class FollowRepository {
+@injectable()
+export class FollowRepository {
     find(followerId: Types.ObjectId, followeeId: Types.ObjectId) {
         return Follow.findOne({ followerId, followeeId });
     }
-
     create(followerId: Types.ObjectId, followeeId: Types.ObjectId, status: FollowStatus) {
         return Follow.create({ followerId, followeeId, status });
     }
@@ -45,5 +46,3 @@ class FollowRepository {
         return Follow.findOneAndDelete({ followerId, followeeId, status: "pending" });
     }
 }
-
-export default new FollowRepository();

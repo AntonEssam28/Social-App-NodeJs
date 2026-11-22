@@ -54,4 +54,4 @@ const schema = new Schema<IUser>({
     }
 })
 
-export const User = model('User',schema)
+export const User = model<IUser>('User',schema)

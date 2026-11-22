@@ -1,30 +1,34 @@
-import { mailjetProvider } from './../../../lib/email/init';
-import { MailProvider } from './../../../pkg/email/mail.interface';
-import { generateOTPCode } from "../../../lib/utils/otp";
-import userRepository from "../../user/repository/user.repository";
+import type { INotificationProvider } from '../../../pkg/notification/notification.interface';
+import { generateOTPCode as generateOTPCodeUtil } from "../../../lib/utils/otp";
+import { UserRepository } from "../../user/repository/user.repository";
 import { LoginDTO, RegisterDTO, sendOtpDto, verifyAccountDto, forgotPasswordDto } from "../dto";
 import { comparePassword, generateAccessToken, generateFreshToken, hashPassword } from "../utils";
 import { userAlreadyExist, userAlreadyVerified, userNotExist, userNotVerified } from "../../user/errors";
 import { Gender, Provider } from "../enum";
-import { cacheProvider } from "../../../lib/cache/init";
+import type { ICacheProvider } from "../../../pkg/cache/cache.interface";
 import { toSeconds } from "../../../pkg/utils/time";
 import { invalidOtp, invalidPassword, loginTemporarilyLocked, otpExpired, twoStepVerificationAlreadyEnabled, twoStepVerificationNotEnabled } from '../errors';
-import { verifyGoogleToken } from '../../../lib/utils/google-auth';
+import { verifyGoogleToken as verifyGoogleTokenUtil } from '../../../lib/utils/google-auth';
 import { AppError } from '../../../lib/error/error';
 import jwt, { JsonWebTokenError, TokenExpiredError } from "jsonwebtoken"
 import {env} from "../../../lib/config/env"
 import { Types } from "mongoose";
+import { inject, injectable } from "tsyringe";
+import { TOKENS } from "../../../lib/di/tokens";
 
+@injectable()
 export class AuthService{
     private twoStepVerification = '2-step-verification'
     private sendOtpkey = 'otp:'
     private passwordResetKey = 'password-reset:'
     private revokedTokenKey = 'revoked-token:'
-    private readonly userRepository = userRepository;
-    private readonly mailProvider:MailProvider
-    constructor(){
-        this.mailProvider = mailjetProvider
-    }
+    constructor(
+        @inject(TOKENS.userRepository) private readonly userRepository: UserRepository,
+        @inject(TOKENS.mailjetProvider) private readonly mailProvider: INotificationProvider,
+        @inject(TOKENS.cacheProvider) private readonly cacheProvider: ICacheProvider,
+        @inject(TOKENS.generateOTPCode) private readonly generateOTPCode: typeof generateOTPCodeUtil,
+        @inject(TOKENS.verifyGoogleToken) private readonly verifyGoogleToken: typeof verifyGoogleTokenUtil
+    ) {}
 
     private normalizeEmail = (email:unknown)=>{
         if(typeof email !== "string") throw new AppError("A valid email is required",400);
@@ -54,9 +58,9 @@ export class AuthService{
             provider: Provider.LOCAL,
             gender: registerDto.gender ?? Gender.MALE
         });
-        const code = generateOTPCode()
+        const code = this.generateOTPCode()
 
-        await cacheProvider.set(`${this.sendOtpkey}${createUser._id.toString()}`,code,toSeconds(3,'minutes'));
+        await this.cacheProvider.set(`${this.sendOtpkey}${createUser._id.toString()}`,code,toSeconds(3,'minutes'));
         await this.mailProvider.send(email,'verification code',`<h1>Your Verification Code is : ${code}</h1>`)
         return createUser;
     }
@@ -66,12 +70,12 @@ export class AuthService{
         const user = await this.userRepository.findByEmail(email);
         if(!user)throw userNotExist;
         if(user.isVerified === true) throw userAlreadyVerified;
-        const cacheCode = await cacheProvider.get(`${this.sendOtpkey}${user._id.toString()}`);
+        const cacheCode = await this.cacheProvider.get(`${this.sendOtpkey}${user._id.toString()}`);
         if(!cacheCode) throw otpExpired
         if(cacheCode !== verifyAccountDto.code) throw invalidOtp;
         const updatedUser = await this.userRepository.update({email},{isVerified:true},{new:true});
         if(!updatedUser) throw userNotExist;
-        await cacheProvider.del(`${this.sendOtpkey}${user._id.toString()}`)
+        await this.cacheProvider.del(`${this.sendOtpkey}${user._id.toString()}`)
         return updatedUser
     }
 
@@ -80,9 +84,9 @@ export class AuthService{
         if(!user) throw userNotExist;
         if(user.isTwoStepVerificationEnabled) throw twoStepVerificationAlreadyEnabled;
 
-        const code = generateOTPCode();
+        const code = this.generateOTPCode();
         const verificationKey = `${this.twoStepVerification}:${user.email}`;
-        await cacheProvider.set(verificationKey,code,toSeconds(3,'minutes'));
+        await this.cacheProvider.set(verificationKey,code,toSeconds(3,'minutes'));
         await this.mailProvider.send(user.email,'2 step verification code',`Your 2 Step Verification Code is:${code}`);
     }
 
@@ -92,7 +96,7 @@ export class AuthService{
 
         if(user.isTwoStepVerificationEnabled) throw twoStepVerificationAlreadyEnabled;
         const verificationKey = `${this.twoStepVerification}:${user.email}`;
-        const cachedCode = await cacheProvider.get(verificationKey);
+        const cachedCode = await this.cacheProvider.get(verificationKey);
         if(!cachedCode) throw otpExpired;
         if(cachedCode !== code) throw invalidOtp;
 
@@ -102,7 +106,7 @@ export class AuthService{
             {new: true}
         );
         if(!updatedUser) throw userNotExist;
-        await cacheProvider.del(verificationKey);
+        await this.cacheProvider.del(verificationKey);
         return updatedUser;
     }
 
@@ -110,7 +114,7 @@ export class AuthService{
         const email = this.normalizeEmail(loginDto.email);
         if(typeof loginDto.password !== "string") throw invalidPassword;
         const loginAttemptKey = `${email}:login`;
-        const cachedAttempt = await cacheProvider.get(loginAttemptKey);
+        const cachedAttempt = await this.cacheProvider.get(loginAttemptKey);
         if(cachedAttempt === '0') throw loginTemporarilyLocked;
 
         const user = await this.userRepository.getOne({email});
@@ -123,21 +127,21 @@ export class AuthService{
         if(!match){
             const attemptsRemaining = cachedAttempt === null ? 5 : Number(cachedAttempt);
             const nextAttempts = Math.max(attemptsRemaining - 1, 0);
-            const ttlRemaining = await cacheProvider.ttl(loginAttemptKey);
+            const ttlRemaining = await this.cacheProvider.ttl(loginAttemptKey);
             const ttl = nextAttempts === 0 || ttlRemaining <= 0
                 ? toSeconds(5, 'minutes')
                 : ttlRemaining;
-            await cacheProvider.set(loginAttemptKey, String(nextAttempts), ttl);
+            await this.cacheProvider.set(loginAttemptKey, String(nextAttempts), ttl);
             if(nextAttempts === 0) throw loginTemporarilyLocked;
             throw invalidPassword;
         }
 
-        await cacheProvider.del(loginAttemptKey);
+        await this.cacheProvider.del(loginAttemptKey);
 
         if(user.isTwoStepVerificationEnabled){
-            const code = generateOTPCode();
+            const code = this.generateOTPCode();
             const verificationKey = `${this.twoStepVerification}:login:${email}`;
-            await cacheProvider.set(verificationKey, code, toSeconds(1, 'minutes'));
+            await this.cacheProvider.set(verificationKey, code, toSeconds(1, 'minutes'));
             await this.mailProvider.send(
                 email,
                 '2 step verification code',
@@ -155,16 +159,16 @@ export class AuthService{
 
     sendOtp = async (sendOtpDto:sendOtpDto)=>{
         const email = this.normalizeEmail(sendOtpDto.email);
-        const user = await userRepository.findByEmail(email);
+        const user = await this.userRepository.findByEmail(email);
         if(!user) throw userNotExist
-        const code = generateOTPCode();
+        const code = this.generateOTPCode();
 
-        await cacheProvider.set(`${this.sendOtpkey}${user._id.toString()}`,code,toSeconds(3,'minutes'));
+        await this.cacheProvider.set(`${this.sendOtpkey}${user._id.toString()}`,code,toSeconds(3,'minutes'));
         await this.mailProvider.send(email,'new otp', `<p>Your new Otp is: ${code}</p>`);
     }
 
     loginWithGoogle = async (idToken:string)=>{
-        const payload = await verifyGoogleToken(idToken);
+        const payload = await this.verifyGoogleToken(idToken);
         if(!payload?.email || payload.email_verified !== true) {
             throw new AppError('Google account must have a verified email',403);
         }
@@ -192,9 +196,9 @@ export class AuthService{
         }
 
         if(user.isTwoStepVerificationEnabled){
-            const code = generateOTPCode();
+            const code = this.generateOTPCode();
             const verificationKey = `${this.twoStepVerification}:login:${email}`;
-            await cacheProvider.set(verificationKey,code,toSeconds(1,'minutes'));
+            await this.cacheProvider.set(verificationKey,code,toSeconds(1,'minutes'));
             await this.mailProvider.send(email,'2 step verification code',`<h3>Your code is ${code}</h3>`);
             return {requiresTwoStepVerification: true};
         }
@@ -234,7 +238,7 @@ export class AuthService{
             throw new AppError('Invalid refresh token',401);
         }
         const refreshTokenTtl = Math.max(payload.exp - Math.floor(Date.now()/1000),1);
-        const refreshTokenClaimed = await cacheProvider.setIfNotExists(
+        const refreshTokenClaimed = await this.cacheProvider.setIfNotExists(
             `${this.revokedTokenKey}${payload.jti}`,
             '1',
             refreshTokenTtl
@@ -266,10 +270,10 @@ export class AuthService{
         if(!user.isTwoStepVerificationEnabled) throw twoStepVerificationNotEnabled;
 
         const verificationKey = `${this.twoStepVerification}:login:${normalizedEmail}`;
-        const cachedCode = await cacheProvider.get(verificationKey);
+        const cachedCode = await this.cacheProvider.get(verificationKey);
         if(!cachedCode) throw otpExpired;
         if(cachedCode !== code) throw invalidOtp;
-        await cacheProvider.del(verificationKey);
+        await this.cacheProvider.del(verificationKey);
 
         const tokenPayload = {
             id: user._id.toString(),
@@ -287,8 +291,8 @@ export class AuthService{
         const user = await this.userRepository.findByEmail(normalizedEmail);
         if(!user || user.provider !== Provider.LOCAL) return;
 
-        const code = generateOTPCode();
-        await cacheProvider.set(
+        const code = this.generateOTPCode();
+        await this.cacheProvider.set(
             `${this.passwordResetKey}${user._id.toString()}`,
             code,
             toSeconds(10,'minutes')
@@ -309,7 +313,7 @@ export class AuthService{
         if(!user || user.provider !== Provider.LOCAL) throw invalidOtp;
 
         const resetKey = `${this.passwordResetKey}${user._id.toString()}`;
-        const cachedCode = await cacheProvider.get(resetKey);
+        const cachedCode = await this.cacheProvider.get(resetKey);
         if(!cachedCode) throw otpExpired;
         if(cachedCode !== resetDto.code) throw invalidOtp;
 
@@ -320,7 +324,7 @@ export class AuthService{
             {new:true}
         );
         if(!updatedUser) throw userNotExist;
-        await cacheProvider.del(resetKey);
+        await this.cacheProvider.del(resetKey);
     }
 
     revokeSessions = async(accessToken:string,refreshToken?:string)=>{
@@ -350,8 +354,6 @@ export class AuthService{
     private revokeToken = async(jti:string,expiresAt?:number)=>{
         if(!expiresAt) return;
         const ttl = Math.max(expiresAt - Math.floor(Date.now()/1000),1);
-        await cacheProvider.set(`${this.revokedTokenKey}${jti}`,'1',ttl);
+        await this.cacheProvider.set(`${this.revokedTokenKey}${jti}`,'1',ttl);
     }
 }
-
-export default new AuthService();

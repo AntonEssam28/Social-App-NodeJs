@@ -1,10 +1,15 @@
 import { NextFunction, Request, Response } from "express";
-import authServiceInstance, { AuthService } from "../service/auth.service";
+import { AuthService } from "../service/auth.service";
 import { AppError } from "../../../lib/error/error";
 import { setCookies } from "../utils";
+import { inject, injectable } from "tsyringe";
+import { TOKENS } from "../../../lib/di/tokens";
 
+@injectable()
 export class AuthController {
-    private readonly authService: AuthService = authServiceInstance;
+    constructor(
+        @inject(TOKENS.authService) private readonly authService: AuthService
+    ) {}
 
     register = async (req: Request, res: Response, next: NextFunction) => {
         try {
@@ -45,7 +50,6 @@ export class AuthController {
                 });
                 return;
             }
-
             setCookies(res, result.accessToken, result.refreshToken);
             res.status(200).json({ message: "Login successful", success: true });
         } catch (error) {
@@ -182,6 +186,3 @@ export class AuthController {
         }
     };
 }
-
-export const authController = new AuthController();
-export default authController;

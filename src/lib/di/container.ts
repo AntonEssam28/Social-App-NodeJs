@@ -1,0 +1,56 @@
+import "reflect-metadata";
+import { container } from "tsyringe";
+import { TOKENS } from "./tokens";
+
+import { AuthService } from "../../app/auth/service/auth.service";
+import { UserService } from "../../app/user/service/user.service";
+import { PostService } from "../../app/post/service/post.service";
+import { CommentService } from "../../app/comment/service/comment.service";
+
+import { AuthController } from "../../app/auth/controller/auth.controller";
+import { UserController } from "../../app/user/controller/user.controller";
+import { PostController } from "../../app/post/controller/post.controller";
+import { CommentController } from "../../app/comment/controller/comment.controller";
+
+import { UserRepository } from "../../app/user/repository/user.repository";
+import { FollowRepository } from "../../app/user/repository/follow.repository";
+import { PostRepository } from "../../app/post/repository/post.repository";
+import { CommentRepository } from "../../app/comment/repository/comment.repository";
+
+import { s3CloudProvider } from "../cloud/init";
+import { cacheProvider } from "../cache/init";
+import { mailjetProvider, nodeMailerProvider } from "../email/init";
+import { firebaseProvider } from "../../pkg/notification/firebase";
+import { generateOTPCode } from "../utils/otp";
+import { verifyGoogleToken } from "../utils/google-auth";
+
+// Services
+container.registerSingleton(TOKENS.authService, AuthService);
+container.registerSingleton(TOKENS.userService, UserService);
+container.registerSingleton(TOKENS.postService, PostService);
+container.registerSingleton(TOKENS.commentService, CommentService);
+
+// Controllers
+container.registerSingleton(TOKENS.authController, AuthController);
+container.registerSingleton(TOKENS.userController, UserController);
+container.registerSingleton(TOKENS.postController, PostController);
+container.registerSingleton(TOKENS.commentController, CommentController);
+
+// Repositories
+container.registerSingleton(TOKENS.userRepository, UserRepository);
+container.registerSingleton(TOKENS.followRepository, FollowRepository);
+container.registerSingleton(TOKENS.postRepository, PostRepository);
+container.registerSingleton(TOKENS.commentRepository, CommentRepository);
+
+// Providers
+container.registerInstance(TOKENS.cloudProvider, s3CloudProvider);
+container.registerInstance(TOKENS.mailjetProvider, mailjetProvider);
+container.registerInstance(TOKENS.nodeMailerProvider, nodeMailerProvider);
+container.registerInstance(TOKENS.firebaseProvider, new firebaseProvider());
+container.registerInstance(TOKENS.cacheProvider, cacheProvider);
+
+// Utilities
+container.registerInstance(TOKENS.generateOTPCode, generateOTPCode);
+container.registerInstance(TOKENS.verifyGoogleToken, verifyGoogleToken);
+
+export default container;

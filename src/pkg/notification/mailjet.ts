@@ -1,5 +1,6 @@
 import Mailjet from 'node-mailjet';
-import { MailProvider } from './mail.interface';
+import {  INotificationProvider } from './notification.interface';
+import { injectable } from "tsyringe";
 
 interface IMailConfig{
     apiKey:string;
@@ -8,7 +9,8 @@ interface IMailConfig{
     fromName:string
 }
 
-export class MailjetProvider implements MailProvider{
+@injectable()
+export class MailjetProvider implements INotificationProvider{
     private client:Mailjet | undefined;
     private readonly fromEmail:string;
     private readonly fromName:string;
@@ -17,7 +19,7 @@ export class MailjetProvider implements MailProvider{
         this.fromName = config.fromName;
     }
 
-    async send(email:string, subject:string, html:string) {
+    async send(to:string, title:string, body:string) {
         if (!this.config.apiKey || !this.config.apiSecret) {
             throw new Error('Mailjet credentials are not configured');
         }
@@ -32,9 +34,9 @@ export class MailjetProvider implements MailProvider{
                         Email: this.fromEmail,
                         Name: this.fromName,
                     },
-                    To: [{ Email: email }],
-                    Subject: subject,
-                    HTMLPart: html,
+                    To: [{ Email: to }],
+                    Subject: title,
+                    HTMLPart: body,
                 },
             ],
         });

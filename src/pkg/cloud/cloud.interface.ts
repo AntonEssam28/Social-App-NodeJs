@@ -5,6 +5,10 @@ import type { Request } from "express";
 import type {} from "multer";
 
 export type CloudFile = NonNullable<Request["file"]>;
+export type PresignedUploadFile = {
+    originalname: string;
+    mimetype: string;
+};
 
 export interface ICloudProvider{
     //return>>key>>URL
@@ -13,4 +17,6 @@ export interface ICloudProvider{
     deleteFile(key:string):Promise<void>;
 
     getFile(key:string):Promise<Buffer>;
+
+    generatePresignedUrl(file:PresignedUploadFile,path:string):Promise<string>
 }

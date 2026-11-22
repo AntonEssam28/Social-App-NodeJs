@@ -1,8 +1,11 @@
 import { Router } from "express";
-import authController from "./controller/auth.controller";
 import { authGuard } from "../../lib/auth/authGuard";
+import container from "../../lib/di/container";
+import { TOKENS } from "../../lib/di/tokens";
+import type { AuthController } from "./controller/auth.controller";
 
 export const authRouter = Router()
+const authController = container.resolve<AuthController>(TOKENS.authController);
 
 authRouter.post("/register", authController.register);
 authRouter.post("/verify-account", authController.verifyAccount);
