@@ -4,18 +4,24 @@ export const TOKENS = {
     userService: Symbol("UserService"),
     postService: Symbol("PostService"),
     commentService: Symbol("CommentService"),
+    notificationService: Symbol("NotificationService"),
+    reactionService: Symbol("ReactionService"),
 
     // Controllers
     authController: Symbol("AuthController"),
     userController: Symbol("UserController"),
     postController: Symbol("PostController"),
     commentController: Symbol("CommentController"),
+    notificationController: Symbol("NotificationController"),
+    reactionController: Symbol("ReactionController"),
 
     // Repositories
     userRepository: Symbol("UserRepository"),
     followRepository: Symbol("FollowRepository"),
     postRepository: Symbol("PostRepository"),
     commentRepository: Symbol("CommentRepository"),
+    notificationRepository: Symbol("NotificationRepository"),
+    reactionRepository: Symbol("ReactionRepository"),
 
     // Providers
     cloudProvider: Symbol("CloudProvider"),

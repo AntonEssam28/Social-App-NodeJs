@@ -4,12 +4,14 @@ import { CommentRepository } from "../repository/comment.repository";
 import { PostRepository } from "../../post/repository/post.repository";
 import { inject, injectable } from "tsyringe";
 import { TOKENS } from "../../../lib/di/tokens";
+import { NotificationRepository } from "../../notification/repository/notification.repository";
 
 @injectable()
 export class CommentService {
     constructor(
         @inject(TOKENS.commentRepository) private readonly commentRepository: CommentRepository,
-        @inject(TOKENS.postRepository) private readonly postRepository: PostRepository
+        @inject(TOKENS.postRepository) private readonly postRepository: PostRepository,
+        @inject(TOKENS.notificationRepository) private readonly notificationRepository: NotificationRepository
     ) {}
 
     private getObjectId(id: string, label = "Comment") {
@@ -33,6 +35,7 @@ export class CommentService {
         }
 
         let parentId: Types.ObjectId | undefined;
+        let notificationRecipientId = post.userId;
         if ("parentId" in data && data.parentId !== null && data.parentId !== undefined) {
             if (typeof data.parentId !== "string") throw new AppError("Invalid parentId", 400);
             parentId = this.getObjectId(data.parentId);
@@ -42,18 +45,64 @@ export class CommentService {
                 isDeleted:false
             });
             if (!parent) throw new AppError("Parent comment not found", 404);
+            notificationRecipientId = parent.userId;
         }
 
+        const senderId = this.getObjectId(userId, "User");
         const comment = await this.commentRepository.create({
             content,
-            userId: this.getObjectId(userId, "User"),
+            userId: senderId,
             postId: postObjectId,
             ...(parentId ? {parentId} : {}),
             reactionsCount: 0,
             isDeleted: false
         });
 
-        await this.postRepository.changeCommentsCount(postObjectId, 1);
+        let updatedPost;
+        try {
+            updatedPost = await this.postRepository.changeCommentsCount(postObjectId, 1);
+        } catch (error) {
+            await this.commentRepository.update(
+                {_id:comment._id, isDeleted:false},
+                {isDeleted:true},
+                {new:true}
+            );
+            throw error;
+        }
+        if (!updatedPost) {
+            await this.commentRepository.update(
+                {_id:comment._id, isDeleted:false},
+                {isDeleted:true},
+                {new:true}
+            );
+            throw new AppError("Post is no longer available", 404);
+        }
+        if (!notificationRecipientId.equals(senderId)) {
+            try {
+                await this.notificationRepository.create({
+                    recipient_id: notificationRecipientId,
+                    sender_id: senderId,
+                    type: parentId ? "reply" : "comment",
+                    target_id: comment._id,
+                    is_read: false
+                });
+            } catch (error) {
+                await this.commentRepository.update(
+                    {_id:comment._id, isDeleted:false},
+                    {isDeleted:true},
+                    {new:true}
+                );
+                try {
+                    await this.postRepository.changeCommentsCount(postObjectId, -1);
+                } catch (rollbackError) {
+                    throw new AggregateError(
+                        [error, rollbackError],
+                        "Could not roll back comment and notification writes"
+                    );
+                }
+                throw error;
+            }
+        }
         return comment;
     };
 

@@ -20,4 +20,12 @@ export class PostRepository extends AbstractRepository<IPost, typeof Post>{
             {new:true}
         );
     }
+
+    changeReactionsCount(postId: Types.ObjectId, amount: number) {
+        return Post.findOneAndUpdate(
+            {_id:postId, isDeleted:false, ...(amount < 0 ? {reactionsCount:{$gt:0}} : {})},
+            {$inc:{reactionsCount:amount}},
+            {new:true}
+        );
+    }
 }

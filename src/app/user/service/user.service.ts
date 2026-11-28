@@ -9,13 +9,15 @@ import { IUser } from '../interface/user.interface';
 import type { PresignedUploadFile } from "../../../pkg/cloud/cloud.interface";
 import { inject, injectable } from 'tsyringe';
 import { TOKENS } from '../../../lib/di/tokens';
+import { NotificationRepository } from '../../notification/repository/notification.repository';
 
 @injectable()
 export class UserService{
     constructor(
         @inject(TOKENS.cloudProvider) private readonly cloudProvider: ICloudProvider,
         @inject(TOKENS.userRepository) private readonly userRepository: UserRepository,
-        @inject(TOKENS.followRepository) private readonly followRepository: FollowRepository
+        @inject(TOKENS.followRepository) private readonly followRepository: FollowRepository,
+        @inject(TOKENS.notificationRepository) private readonly notificationRepository: NotificationRepository
     ) {}
 
     private getObjectId = (id:string)=>{
@@ -135,6 +137,18 @@ export class UserService{
 
         const status = targetUser.isPrivate === true ? "pending" : "accepted";
         await this.followRepository.create(followerId,followeeId,status);
+        try {
+            await this.notificationRepository.create({
+                recipient_id: followeeId,
+                sender_id: followerId,
+                type: "follow",
+                target_id: followeeId,
+                is_read: false
+            });
+        } catch (error) {
+            await this.followRepository.remove(followerId,followeeId);
+            throw error;
+        }
         return {status};
     }
 
