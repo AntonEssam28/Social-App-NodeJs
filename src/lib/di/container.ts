@@ -25,7 +25,7 @@ import { ReactionRepository } from "../../app/reaction/repository/reaction.repos
 
 import { s3CloudProvider } from "../cloud/init";
 import { cacheProvider } from "../cache/init";
-import { mailjetProvider, nodeMailerProvider } from "../email/init";
+import { mailjetProvider, nodeMailerProvider } from "../notification/init";
 import { firebaseProvider } from "../../pkg/notification/firebase";
 import { generateOTPCode } from "../utils/otp";
 import { verifyGoogleToken } from "../utils/google-auth";
