@@ -44,6 +44,7 @@ const schema = new Schema<IUser>({
         trim:true,
     },
     profilePicturePath:String,
+    FCMTokens:[String],
     isPrivate:{
         type:Boolean,
         default:false
@@ -51,7 +52,8 @@ const schema = new Schema<IUser>({
     isTwoStepVerificationEnabled:{
         type:Boolean,
         default:false
-    }
+    },
+    
 })
 
 export const User = model<IUser>('User',schema)

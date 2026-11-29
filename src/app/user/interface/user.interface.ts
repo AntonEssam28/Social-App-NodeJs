@@ -14,4 +14,5 @@ export interface IUser{
     isTwoStepVerificationEnabled?:boolean;
     profilePicturePath?:string;
     isPrivate?:boolean;
+    FCMTokens?: String[];
 }
