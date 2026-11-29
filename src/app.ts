@@ -1,8 +1,9 @@
 import "reflect-metadata";
-import express from 'express';
+import express, { NextFunction,Request,Response } from 'express';
 import cookieParser from 'cookie-parser';
 import {router} from './route';
 import { globalErrorHandler } from './lib/error/error.handler';
+import cors from 'cors';
 
 
 export function createApp() {
@@ -11,5 +12,10 @@ export function createApp() {
     app.use(cookieParser())
     app.use('/api',router)
     app.use(globalErrorHandler)
+    app.use(cors({origin:'*'}))
+    app.post('/',(req:Request,res:Response,next:NextFunction)=>{
+        console.log(req.body);
+        res.send('OK')
+    })
     return app;
 }
