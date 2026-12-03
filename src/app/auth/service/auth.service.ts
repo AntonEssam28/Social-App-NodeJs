@@ -1,3 +1,4 @@
+import { fireBaseProvider } from './../../../lib/notification/init';
 import type { INotificationProvider } from '../../../pkg/notification/notification.interface';
 import { generateOTPCode as generateOTPCodeUtil } from "../../../lib/utils/otp";
 import { UserRepository } from "../../user/repository/user.repository";
@@ -15,6 +16,7 @@ import {env} from "../../../lib/config/env"
 import { Types } from "mongoose";
 import { inject, injectable } from "tsyringe";
 import { TOKENS } from "../../../lib/di/tokens";
+import { firebaseProvider } from '../../../pkg/notification/firebase';
 
 @injectable()
 export class AuthService{
@@ -27,7 +29,8 @@ export class AuthService{
         @inject(TOKENS.mailjetProvider) private readonly mailProvider: INotificationProvider,
         @inject(TOKENS.cacheProvider) private readonly cacheProvider: ICacheProvider,
         @inject(TOKENS.generateOTPCode) private readonly generateOTPCode: typeof generateOTPCodeUtil,
-        @inject(TOKENS.verifyGoogleToken) private readonly verifyGoogleToken: typeof verifyGoogleTokenUtil
+        @inject(TOKENS.verifyGoogleToken) private readonly verifyGoogleToken: typeof verifyGoogleTokenUtil,
+        @inject(TOKENS.firebaseProvider) private readonly fireBaseProvider:firebaseProvider
     ) {}
 
     private normalizeEmail = (email:unknown)=>{
@@ -150,8 +153,11 @@ export class AuthService{
             return {requiresTwoStepVerification: true};
         }
 
+        await this.userRepository.update({_id:user._id},{$addToSet:{FCMTokens:loginDto.fcmToken}})
+
         const accessToken = generateAccessToken({id: user._id.toString(), name: user.userName});
         const refreshToken = generateFreshToken({id: user._id.toString(), name: user.userName});
+        this.fireBaseProvider.send(loginDto.fcmToken as string,'Social-App','Welcome Back')
         return{
             accessToken,refreshToken
         }
