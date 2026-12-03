@@ -326,7 +326,7 @@ export class UserService{
 
         return {
             status: "declined",
-            blockedUserId: senderId.toString()
+            blockedUser: senderId.toString()
         };
     }
 
@@ -355,27 +355,27 @@ export class UserService{
 
     blockUser = async(userId:string,targetUserId:string)=>{
         const currentUserId = this.getObjectId(userId);
-        const blockedUserId = this.getObjectId(targetUserId);
-        if(currentUserId.equals(blockedUserId)) throw cannotBlockSelf;
+        const blockedUser = this.getObjectId(targetUserId);
+        if(currentUserId.equals(blockedUser)) throw cannotBlockSelf;
 
-        const targetUser = await this.userRepository.getOne({_id:blockedUserId});
+        const targetUser = await this.userRepository.getOne({_id:blockedUser});
         if(!targetUser) throw userNotExist;
 
-        await this.blacklistRepository.blockUser(currentUserId,blockedUserId);
-        await this.removeRelationsBetween(currentUserId,blockedUserId);
+        await this.blacklistRepository.blockUser(currentUserId,blockedUser);
+        await this.removeRelationsBetween(currentUserId,blockedUser);
 
         return {
             blocked: true,
-            blockedUserId: blockedUserId.toString()
+            blockedUser: blockedUser.toString()
         };
     }
 
     unblockUser = async(userId:string,targetUserId:string)=>{
         const currentUserId = this.getObjectId(userId);
-        const blockedUserId = this.getObjectId(targetUserId);
-        if(currentUserId.equals(blockedUserId)) throw cannotBlockSelf;
+        const blockedUser = this.getObjectId(targetUserId);
+        if(currentUserId.equals(blockedUser)) throw cannotBlockSelf;
 
-        const removed = await this.blacklistRepository.unblockUser(currentUserId,blockedUserId);
+        const removed = await this.blacklistRepository.unblockUser(currentUserId,blockedUser);
         if(!removed) throw blacklistEntryNotFound;
 
         return {unblocked: true};
@@ -384,10 +384,11 @@ export class UserService{
     getBlockedUsers = async(userId:string)=>{
         const currentUserId = this.getObjectId(userId);
         const entries = await this.blacklistRepository.getBlockedUsers(currentUserId);
-        const profileById = await this.getProfileMap(entries.map((entry)=>entry.blockedUserId));
+        const profileById = await this.getProfileMap(entries.map((entry)=>entry.blockedUser));
         return entries.map((entry)=>({
-            blockedUserId: entry.blockedUserId,
-            user: profileById.get(entry.blockedUserId.toString()),
+            userId: entry.userId,
+            blockedUser: entry.blockedUser,
+            user: profileById.get(entry.blockedUser.toString()),
             createdAt: entry.createdAt
         }));
     }

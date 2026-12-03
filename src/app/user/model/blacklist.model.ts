@@ -2,7 +2,7 @@ import { model, Schema, Types } from "mongoose";
 
 export interface IBlacklist {
     userId: Types.ObjectId;
-    blockedUserId: Types.ObjectId;
+    blockedUser: Types.ObjectId;
     createdAt?: Date;
 }
 
@@ -13,7 +13,7 @@ const schema = new Schema<IBlacklist>(
             ref: "User",
             required: true
         },
-        blockedUserId: {
+        blockedUser: {
             type: Schema.Types.ObjectId,
             ref: "User",
             required: true
@@ -25,7 +25,7 @@ const schema = new Schema<IBlacklist>(
     }
 );
 
-schema.index({ userId: 1, blockedUserId: 1 }, { unique: true });
-schema.index({ blockedUserId: 1 });
+schema.index({ userId: 1, blockedUser: 1 }, { unique: true });
+schema.index({ blockedUser: 1 });
 
 export const Blacklist = model<IBlacklist>("Blacklist", schema);
