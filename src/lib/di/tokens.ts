@@ -18,6 +18,9 @@ export const TOKENS = {
     // Repositories
     userRepository: Symbol("UserRepository"),
     followRepository: Symbol("FollowRepository"),
+    friendRequestRepository: Symbol("FriendRequestRepository"),
+    friendRepository: Symbol("FriendRepository"),
+    blacklistRepository: Symbol("BlacklistRepository"),
     postRepository: Symbol("PostRepository"),
     commentRepository: Symbol("CommentRepository"),
     notificationRepository: Symbol("NotificationRepository"),

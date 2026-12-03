@@ -115,6 +115,118 @@ export class UserController {
         }
     };
 
+    sendFriendRequest = async (req:Request,res:Response,next:NextFunction)=>{
+        try {
+            const result = await this.userService.sendFriendRequest(
+                this.getUserId(req),
+                this.getParam(req,"userId")
+            );
+            res.status(201).json({
+                message:"Friend request sent",
+                success:true,
+                data:result
+            });
+        } catch(error) {
+            next(error);
+        }
+    };
+
+    getFriendRequests = async (req:Request,res:Response,next:NextFunction)=>{
+        try {
+            const requests = await this.userService.getFriendRequests(this.getUserId(req));
+            res.json({success:true,data:requests});
+        } catch(error) {
+            next(error);
+        }
+    };
+
+    getSentFriendRequests = async (req:Request,res:Response,next:NextFunction)=>{
+        try {
+            const requests = await this.userService.getSentFriendRequests(this.getUserId(req));
+            res.json({success:true,data:requests});
+        } catch(error) {
+            next(error);
+        }
+    };
+
+    acceptFriendRequest = async (req:Request,res:Response,next:NextFunction)=>{
+        try {
+            const result = await this.userService.acceptFriendRequest(
+                this.getUserId(req),
+                this.getParam(req,"userId")
+            );
+            res.json({message:"Friend request approved",success:true,data:result});
+        } catch(error) {
+            next(error);
+        }
+    };
+
+    declineFriendRequest = async (req:Request,res:Response,next:NextFunction)=>{
+        try {
+            const result = await this.userService.declineFriendRequest(
+                this.getUserId(req),
+                this.getParam(req,"userId")
+            );
+            res.json({message:"Friend request declined and user blocked",success:true,data:result});
+        } catch(error) {
+            next(error);
+        }
+    };
+
+    getFriends = async (req:Request,res:Response,next:NextFunction)=>{
+        try {
+            const friends = await this.userService.getFriends(this.getUserId(req));
+            res.json({success:true,data:friends});
+        } catch(error) {
+            next(error);
+        }
+    };
+
+    unfriendUser = async (req:Request,res:Response,next:NextFunction)=>{
+        try {
+            const result = await this.userService.unfriendUser(
+                this.getUserId(req),
+                this.getParam(req,"userId")
+            );
+            res.json({message:"User unfriended successfully",success:true,data:result});
+        } catch(error) {
+            next(error);
+        }
+    };
+
+    blockUser = async (req:Request,res:Response,next:NextFunction)=>{
+        try {
+            const result = await this.userService.blockUser(
+                this.getUserId(req),
+                this.getParam(req,"userId")
+            );
+            res.json({message:"User added to blacklist",success:true,data:result});
+        } catch(error) {
+            next(error);
+        }
+    };
+
+    unblockUser = async (req:Request,res:Response,next:NextFunction)=>{
+        try {
+            const result = await this.userService.unblockUser(
+                this.getUserId(req),
+                this.getParam(req,"userId")
+            );
+            res.json({message:"User removed from blacklist",success:true,data:result});
+        } catch(error) {
+            next(error);
+        }
+    };
+
+    getBlockedUsers = async (req:Request,res:Response,next:NextFunction)=>{
+        try {
+            const blockedUsers = await this.userService.getBlockedUsers(this.getUserId(req));
+            res.json({success:true,data:blockedUsers});
+        } catch(error) {
+            next(error);
+        }
+    };
+
     searchUsers = async (req:Request,res:Response,next:NextFunction)=>{
         try {
             if(typeof req.query.q !== "string") throw new AppError("Search query is required",400);

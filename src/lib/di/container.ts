@@ -18,6 +18,9 @@ import { ReactionController } from "../../app/reaction/controller/reaction.contr
 
 import { UserRepository } from "../../app/user/repository/user.repository";
 import { FollowRepository } from "../../app/user/repository/follow.repository";
+import { FriendRequestRepository } from "../../app/user/repository/friend-request.repository";
+import { FriendRepository } from "../../app/user/repository/friend.repository";
+import { BlacklistRepository } from "../../app/user/repository/blacklist.repository";
 import { PostRepository } from "../../app/post/repository/post.repository";
 import { CommentRepository } from "../../app/comment/repository/comment.repository";
 import { NotificationRepository } from "../../app/notification/repository/notification.repository";
@@ -25,8 +28,7 @@ import { ReactionRepository } from "../../app/reaction/repository/reaction.repos
 
 import { s3CloudProvider } from "../cloud/init";
 import { cacheProvider } from "../cache/init";
-import { mailjetProvider, nodeMailerProvider } from "../notification/init";
-import { firebaseProvider } from "../../pkg/notification/firebase";
+import { mailjetProvider, nodeMailerProvider, fireBaseProvider } from "../notification/init";
 import { generateOTPCode } from "../utils/otp";
 import { verifyGoogleToken } from "../utils/google-auth";
 
@@ -49,6 +51,9 @@ container.registerSingleton(TOKENS.reactionController, ReactionController);
 // Repositories
 container.registerSingleton(TOKENS.userRepository, UserRepository);
 container.registerSingleton(TOKENS.followRepository, FollowRepository);
+container.registerSingleton(TOKENS.friendRequestRepository, FriendRequestRepository);
+container.registerSingleton(TOKENS.friendRepository, FriendRepository);
+container.registerSingleton(TOKENS.blacklistRepository, BlacklistRepository);
 container.registerSingleton(TOKENS.postRepository, PostRepository);
 container.registerSingleton(TOKENS.commentRepository, CommentRepository);
 container.registerSingleton(TOKENS.notificationRepository, NotificationRepository);
@@ -58,7 +63,7 @@ container.registerSingleton(TOKENS.reactionRepository, ReactionRepository);
 container.registerInstance(TOKENS.cloudProvider, s3CloudProvider);
 container.registerInstance(TOKENS.mailjetProvider, mailjetProvider);
 container.registerInstance(TOKENS.nodeMailerProvider, nodeMailerProvider);
-container.registerInstance(TOKENS.firebaseProvider, new firebaseProvider());
+container.registerInstance(TOKENS.firebaseProvider, fireBaseProvider);
 container.registerInstance(TOKENS.cacheProvider, cacheProvider);
 
 // Utilities

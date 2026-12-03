@@ -19,6 +19,7 @@ export class firebaseProvider implements INotificationProvider{
             token:to,
             notification:{
                 title,
+                body,
             },
         }
         await getMessaging(this.client).send(message)

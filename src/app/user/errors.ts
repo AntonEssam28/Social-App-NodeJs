@@ -7,6 +7,16 @@ export const userNotVerified = new AppError ('User Not Verified.',403)
 export const cannotFollowSelf = new AppError ('You cannot follow your own account.',400)
 export const alreadyFollowing = new AppError ('You already follow this user.',409)
 export const followRequestNotFound = new AppError ('Follow request not found.',404)
+export const cannotSendFriendRequestToSelf = new AppError ('You cannot send a friend request to your own account.',400)
+export const alreadyFriends = new AppError ('You are already friends with this user.',409)
+export const friendRequestAlreadySent = new AppError ('Friend request already sent.',409)
+export const incomingFriendRequestExists = new AppError ('This user has already sent you a friend request.',409)
+export const friendRequestNotFound = new AppError ('Friend request not found.',404)
+export const friendshipNotFound = new AppError ('You are not friends with this user.',404)
+export const cannotUnfriendSelf = new AppError ('You cannot unfriend your own account.',400)
+export const cannotBlockSelf = new AppError ('You cannot block or unblock your own account.',400)
+export const userBlockedError = new AppError ('Action is not allowed because one of the users has blocked the other.',403)
+export const blacklistEntryNotFound = new AppError ('User is not in your blacklist.',404)
 
 // class User{
 //     userName;

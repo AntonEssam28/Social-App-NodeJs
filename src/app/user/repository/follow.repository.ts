@@ -45,4 +45,13 @@ export class FollowRepository {
     declineRequest(followerId: Types.ObjectId, followeeId: Types.ObjectId) {
         return Follow.findOneAndDelete({ followerId, followeeId, status: "pending" });
     }
+
+    removeBetween(userA: Types.ObjectId, userB: Types.ObjectId) {
+        return Follow.deleteMany({
+            $or: [
+                { followerId: userA, followeeId: userB },
+                { followerId: userB, followeeId: userA }
+            ]
+        });
+    }
 }

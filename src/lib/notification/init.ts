@@ -13,5 +13,5 @@ export const mailjetProvider = new MailjetProvider({
 
 
 export const nodeMailerProvider = new NodeMailerProvider(env.nodemailer)
-const firebaseConfig = JSON.parse(fs.readFileSync('src\lib\config\social-app-f61cc-firebase-adminsdk-fbsvc-473d5db537.json',{encoding:'utf-8'}))
+const firebaseConfig = JSON.parse(fs.readFileSync('src/lib/config/social-app-f61cc-firebase-adminsdk-fbsvc-473d5db537.json',{encoding:'utf-8'}))
 export const fireBaseProvider = new firebaseProvider(firebaseConfig);

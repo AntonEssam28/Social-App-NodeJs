@@ -1,6 +1,6 @@
 import { model, Schema, Types } from "mongoose";
 
-export type NotificationType = "follow" | "comment" | "reply" | "reaction";
+export type NotificationType = "follow" | "comment" | "reply" | "reaction" | "friend_request";
 
 export interface INotification {
     notification_id?: Types.ObjectId;
@@ -31,7 +31,7 @@ const schema = new Schema<INotification>({
     },
     type: {
         type: String,
-        enum: ["follow", "comment", "reply", "reaction"],
+        enum: ["follow", "comment", "reply", "reaction", "friend_request"],
         required: true
     },
     target_id: {

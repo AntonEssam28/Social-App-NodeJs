@@ -1,4 +1,3 @@
-import { fireBaseProvider } from './../../../lib/notification/init';
 import type { INotificationProvider } from '../../../pkg/notification/notification.interface';
 import { generateOTPCode as generateOTPCodeUtil } from "../../../lib/utils/otp";
 import { UserRepository } from "../../user/repository/user.repository";
@@ -153,11 +152,18 @@ export class AuthService{
             return {requiresTwoStepVerification: true};
         }
 
-        await this.userRepository.update({_id:user._id},{$addToSet:{FCMTokens:loginDto.fcmToken}})
+        if (typeof loginDto.fcmToken === "string" && loginDto.fcmToken.trim()) {
+            const fcmToken = loginDto.fcmToken.trim();
+            await this.userRepository.update({_id:user._id},{$addToSet:{FCMTokens:fcmToken}});
+            try {
+                await this.fireBaseProvider.send(fcmToken,'Social-App','Welcome Back');
+            } catch {
+                // Push notification failure should not block login
+            }
+        }
 
         const accessToken = generateAccessToken({id: user._id.toString(), name: user.userName});
         const refreshToken = generateFreshToken({id: user._id.toString(), name: user.userName});
-        this.fireBaseProvider.send(loginDto.fcmToken as string,'Social-App','Welcome Back')
         return{
             accessToken,refreshToken
         }
