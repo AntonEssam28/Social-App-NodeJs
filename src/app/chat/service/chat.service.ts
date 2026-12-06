@@ -83,4 +83,13 @@ export class ChatService {
         const senderId = this.getObjectId(senderUserIdStr, "Sender");
         return this.messageRepository.markConversationAsSeen(receiverId, senderId);
     };
+
+    getConversations = async (currentUserIdStr: string) => {
+        const currentUserId = this.getObjectId(currentUserIdStr, "User");
+        const blockedIds = await this.blacklistRepository.getBlockedRelationUserIds(currentUserId);
+        const blockedSet = new Set(blockedIds.map((id) => id.toString()));
+
+        const records = await this.messageRepository.getUserConversations(currentUserId);
+        return records.filter((record) => !blockedSet.has(record.partnerId.toString()));
+    };
 }

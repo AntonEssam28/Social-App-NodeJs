@@ -3,6 +3,12 @@ import { injectable } from "tsyringe";
 import { AbstractRepository } from "../../../lib/db/abstract.repository";
 import { IMessage, Message } from "../model/message.model";
 
+export interface ConversationRecord {
+    partnerId: Types.ObjectId;
+    lastMessage: IMessage & { _id: Types.ObjectId };
+    unseenCount: number;
+}
+
 @injectable()
 export class MessageRepository extends AbstractRepository<IMessage, typeof Message> {
     constructor() {
@@ -25,6 +31,52 @@ export class MessageRepository extends AbstractRepository<IMessage, typeof Messa
             .skip(Math.max(offset, 0))
             .limit(Math.min(Math.max(limit, 1), 200))
             .lean();
+    }
+
+    async getUserConversations(userId: Types.ObjectId): Promise<ConversationRecord[]> {
+        return Message.aggregate<ConversationRecord>([
+            {
+                $match: {
+                    $or: [{ senderId: userId }, { receiverId: userId }]
+                }
+            },
+            { $sort: { createdAt: -1 } },
+            {
+                $addFields: {
+                    partnerId: {
+                        $cond: [{ $eq: ["$senderId", userId] }, "$receiverId", "$senderId"]
+                    },
+                    isUnreadIncoming: {
+                        $cond: [
+                            {
+                                $and: [
+                                    { $eq: ["$receiverId", userId] },
+                                    { $eq: ["$isSeen", false] }
+                                ]
+                            },
+                            1,
+                            0
+                        ]
+                    }
+                }
+            },
+            {
+                $group: {
+                    _id: "$partnerId",
+                    lastMessage: { $first: "$$ROOT" },
+                    unseenCount: { $sum: "$isUnreadIncoming" }
+                }
+            },
+            {
+                $project: {
+                    _id: 0,
+                    partnerId: "$_id",
+                    lastMessage: 1,
+                    unseenCount: 1
+                }
+            },
+            { $sort: { "lastMessage.createdAt": -1 } }
+        ]);
     }
 
     async markConversationAsSeen(receiverId: Types.ObjectId, senderId: Types.ObjectId) {

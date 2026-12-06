@@ -8,6 +8,10 @@ export class ReactionRepository {
         return Reaction.findOne({ userId, refId, onModel });
     }
 
+    findByTarget(refId: Types.ObjectId, onModel: ReactionTargetModel) {
+        return Reaction.find({ refId, onModel }).sort({ createdAt: -1 }).lean();
+    }
+
     create(data: IReaction) {
         return Reaction.create(data);
     }
