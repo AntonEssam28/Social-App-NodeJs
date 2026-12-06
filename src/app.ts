@@ -1,21 +1,25 @@
 import "reflect-metadata";
-import express, { NextFunction,Request,Response } from 'express';
-import cookieParser from 'cookie-parser';
-import {router} from './route';
-import { globalErrorHandler } from './lib/error/error.handler';
-import cors from 'cors';
-
+import express, { Request, Response } from "express";
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import { router } from "./route";
+import { graphqlHandler } from "./graphql/handler";
+import { globalErrorHandler } from "./lib/error/error.handler";
 
 export function createApp() {
-    const app = express()
-    app.use(express.json())
-    app.use(cookieParser())
-    app.use('/api',router)
-    app.use(globalErrorHandler)
-    app.use(cors({origin:'*'}))
-    app.post('/',(req:Request,res:Response,next:NextFunction)=>{
+    const app = express();
+    app.use(cors({ origin: true, credentials: true }));
+    app.use(express.json());
+    app.use(cookieParser());
+
+    app.all("/graphql", graphqlHandler);
+    app.use("/api", router);
+
+    app.post("/", (req: Request, res: Response) => {
         console.log(req.body);
-        res.send('OK')
-    })
+        res.send("OK");
+    });
+
+    app.use(globalErrorHandler);
     return app;
-} 
+}

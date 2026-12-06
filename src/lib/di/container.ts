@@ -8,6 +8,7 @@ import { PostService } from "../../app/post/service/post.service";
 import { CommentService } from "../../app/comment/service/comment.service";
 import { NotificationService } from "../../app/notification/service/notification.service";
 import { ReactionService } from "../../app/reaction/service/reaction.service";
+import { ChatService } from "../../app/chat/service/chat.service";
 
 import { AuthController } from "../../app/auth/controller/auth.controller";
 import { UserController } from "../../app/user/controller/user.controller";
@@ -25,6 +26,7 @@ import { PostRepository } from "../../app/post/repository/post.repository";
 import { CommentRepository } from "../../app/comment/repository/comment.repository";
 import { NotificationRepository } from "../../app/notification/repository/notification.repository";
 import { ReactionRepository } from "../../app/reaction/repository/reaction.repository";
+import { MessageRepository } from "../../app/chat/repository/message.repository";
 
 import { s3CloudProvider } from "../cloud/init";
 import { cacheProvider } from "../cache/init";
@@ -39,6 +41,7 @@ container.registerSingleton(TOKENS.postService, PostService);
 container.registerSingleton(TOKENS.commentService, CommentService);
 container.registerSingleton(TOKENS.notificationService, NotificationService);
 container.registerSingleton(TOKENS.reactionService, ReactionService);
+container.registerSingleton(TOKENS.chatService, ChatService);
 
 // Controllers
 container.registerSingleton(TOKENS.authController, AuthController);
@@ -58,6 +61,7 @@ container.registerSingleton(TOKENS.postRepository, PostRepository);
 container.registerSingleton(TOKENS.commentRepository, CommentRepository);
 container.registerSingleton(TOKENS.notificationRepository, NotificationRepository);
 container.registerSingleton(TOKENS.reactionRepository, ReactionRepository);
+container.registerSingleton(TOKENS.messageRepository, MessageRepository);
 
 // Providers
 container.registerInstance(TOKENS.cloudProvider, s3CloudProvider);

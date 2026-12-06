@@ -25,31 +25,78 @@ export class NotificationController {
 
     getMyNotifications = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const notifications = await this.notificationService.getMyNotifications(
+            const result = await this.notificationService.getMyNotifications(
                 this.getUserId(req)
             );
-            res.json({ success: true, data: notifications });
+            res.json({
+                success: true,
+                unseenCount: result.unseenCount,
+                data: result
+            });
         } catch (error) {
             next(error);
         }
     };
 
-    markAsRead = async (req: Request, res: Response, next: NextFunction) => {
+    markAsSeen = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const notification = await this.notificationService.markAsRead(
+            const notification = await this.notificationService.markAsSeen(
                 this.getUserId(req),
                 this.getParam(req, "notificationId")
             );
-            res.json({ success: true, data: notification });
+            res.json({
+                message: "Notification marked as seen",
+                success: true,
+                data: notification
+            });
         } catch (error) {
             next(error);
         }
     };
 
-    markAllAsRead = async (req: Request, res: Response, next: NextFunction) => {
+    markAsRead = this.markAsSeen;
+
+    markAllAsSeen = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const result = await this.notificationService.markAllAsRead(this.getUserId(req));
-            res.json({ success: true, data: result });
+            const result = await this.notificationService.markAllAsSeen(this.getUserId(req));
+            res.json({
+                message: "All notifications marked as seen",
+                success: true,
+                data: result
+            });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    markAllAsRead = this.markAllAsSeen;
+
+    deleteNotification = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const result = await this.notificationService.deleteNotification(
+                this.getUserId(req),
+                this.getParam(req, "notificationId")
+            );
+            res.json({
+                message: "Notification deleted successfully",
+                success: true,
+                data: result
+            });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    deleteAllNotifications = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const result = await this.notificationService.deleteAllNotifications(
+                this.getUserId(req)
+            );
+            res.json({
+                message: "All notifications deleted successfully",
+                success: true,
+                data: result
+            });
         } catch (error) {
             next(error);
         }

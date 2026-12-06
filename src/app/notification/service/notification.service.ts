@@ -16,26 +16,52 @@ export class NotificationService {
         return new Types.ObjectId(id);
     }
 
-    getMyNotifications(userId: string) {
-        return this.notificationRepository.findForRecipient(
+    async getMyNotifications(userId: string) {
+        const recipientId = this.getObjectId(userId, "User");
+        const [notifications, unseenCount] = await Promise.all([
+            this.notificationRepository.findForRecipient(recipientId),
+            this.notificationRepository.countUnseen(recipientId)
+        ]);
+        return { notifications, unseenCount };
+    }
+
+    async markAsSeen(userId: string, notificationId: string) {
+        const notification = await this.notificationRepository.markAsSeen(
+            this.getObjectId(notificationId, "Notification"),
             this.getObjectId(userId, "User")
         );
+        if (!notification) throw new AppError("Notification not found", 404);
+        return notification;
     }
 
     markAsRead(userId: string, notificationId: string) {
-        return this.notificationRepository.markAsRead(
-            this.getObjectId(notificationId, "Notification"),
-            this.getObjectId(userId, "User")
-        ).then((notification) => {
-            if (!notification) throw new AppError("Notification not found", 404);
-            return notification;
-        });
+        return this.markAsSeen(userId, notificationId);
     }
 
-    async markAllAsRead(userId: string) {
-        const modifiedCount = await this.notificationRepository.markAllAsRead(
+    async markAllAsSeen(userId: string) {
+        const modifiedCount = await this.notificationRepository.markAllAsSeen(
             this.getObjectId(userId, "User")
         );
         return { modifiedCount };
+    }
+
+    markAllAsRead(userId: string) {
+        return this.markAllAsSeen(userId);
+    }
+
+    async deleteNotification(userId: string, notificationId: string) {
+        const deleted = await this.notificationRepository.deleteOneForRecipient(
+            this.getObjectId(notificationId, "Notification"),
+            this.getObjectId(userId, "User")
+        );
+        if (!deleted) throw new AppError("Notification not found", 404);
+        return { deleted: true };
+    }
+
+    async deleteAllNotifications(userId: string) {
+        const deletedCount = await this.notificationRepository.deleteAllForRecipient(
+            this.getObjectId(userId, "User")
+        );
+        return { deletedCount };
     }
 }

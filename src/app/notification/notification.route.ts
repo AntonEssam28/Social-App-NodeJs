@@ -11,5 +11,9 @@ const notificationController = container.resolve<NotificationController>(
 
 notificationRouter.use(authGuard);
 notificationRouter.get("/", notificationController.getMyNotifications);
+notificationRouter.patch("/seen-all", notificationController.markAllAsSeen);
 notificationRouter.patch("/read-all", notificationController.markAllAsRead);
+notificationRouter.patch("/:notificationId/seen", notificationController.markAsSeen);
 notificationRouter.patch("/:notificationId/read", notificationController.markAsRead);
+notificationRouter.delete("/:notificationId", notificationController.deleteNotification);
+notificationRouter.delete("/", notificationController.deleteAllNotifications);

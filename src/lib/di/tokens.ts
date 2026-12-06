@@ -6,6 +6,7 @@ export const TOKENS = {
     commentService: Symbol("CommentService"),
     notificationService: Symbol("NotificationService"),
     reactionService: Symbol("ReactionService"),
+    chatService: Symbol("ChatService"),
 
     // Controllers
     authController: Symbol("AuthController"),
@@ -25,6 +26,7 @@ export const TOKENS = {
     commentRepository: Symbol("CommentRepository"),
     notificationRepository: Symbol("NotificationRepository"),
     reactionRepository: Symbol("ReactionRepository"),
+    messageRepository: Symbol("MessageRepository"),
 
     // Providers
     cloudProvider: Symbol("CloudProvider"),
