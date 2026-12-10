@@ -7,6 +7,9 @@ import { UserRepository } from "../../user/repository/user.repository";
 import { BlacklistRepository } from "../../user/repository/blacklist.repository";
 import { userBlockedError, userNotExist } from "../../user/errors";
 
+export const DEFAULT_PUBLIC_ROOM = "global";
+const PUBLIC_ROOM_REGEX = /^[a-z0-9_-]{1,50}$/;
+
 @injectable()
 export class ChatService {
     constructor(
@@ -20,14 +23,7 @@ export class ChatService {
         return new Types.ObjectId(id);
     }
 
-    sendMessage = async (senderUserId: string, receiverUserId: string, rawContent: unknown) => {
-        const senderId = this.getObjectId(senderUserId, "Sender");
-        const receiverId = this.getObjectId(receiverUserId, "Receiver");
-
-        if (senderId.equals(receiverId)) {
-            throw new AppError("You cannot send a message to yourself", 400);
-        }
-
+    private validateContent(rawContent: unknown): string {
         if (typeof rawContent !== "string") {
             throw new AppError("Message content is required", 400);
         }
@@ -35,6 +31,40 @@ export class ChatService {
         if (content.length < 1 || content.length > 2000) {
             throw new AppError("Message content must be between 1 and 2000 characters", 400);
         }
+        return content;
+    }
+
+    normalizePublicRoom(rawRoom?: unknown): string {
+        if (rawRoom === undefined || rawRoom === null || rawRoom === "") {
+            return DEFAULT_PUBLIC_ROOM;
+        }
+        if (typeof rawRoom !== "string") {
+            throw new AppError("Room name must be a string", 400);
+        }
+        const normalized = rawRoom.trim().toLowerCase();
+        if (!normalized) return DEFAULT_PUBLIC_ROOM;
+        if (!PUBLIC_ROOM_REGEX.test(normalized)) {
+            throw new AppError(
+                "Room name must be 1-50 characters using letters, numbers, '-' or '_'",
+                400
+            );
+        }
+        return normalized;
+    }
+
+    sendPrivateMessage = async (
+        senderUserId: string,
+        receiverUserId: string,
+        rawContent: unknown
+    ) => {
+        const senderId = this.getObjectId(senderUserId, "Sender");
+        const receiverId = this.getObjectId(receiverUserId, "Receiver");
+
+        if (senderId.equals(receiverId)) {
+            throw new AppError("You cannot send a private message to yourself", 400);
+        }
+
+        const content = this.validateContent(rawContent);
 
         const receiver = await this.userRepository.getOne({ _id: receiverId });
         if (!receiver) throw userNotExist;
@@ -44,10 +74,36 @@ export class ChatService {
         }
 
         return this.messageRepository.create({
+            type: "private",
+            room: null,
             senderId,
             receiverId,
             content,
             isSeen: false
+        });
+    };
+
+    sendMessage = this.sendPrivateMessage;
+
+    sendPublicMessage = async (
+        senderUserId: string,
+        rawContent: unknown,
+        rawRoom?: unknown
+    ) => {
+        const senderId = this.getObjectId(senderUserId, "Sender");
+        const content = this.validateContent(rawContent);
+        const room = this.normalizePublicRoom(rawRoom);
+
+        const sender = await this.userRepository.getOne({ _id: senderId });
+        if (!sender) throw userNotExist;
+
+        return this.messageRepository.create({
+            type: "public",
+            room,
+            senderId,
+            receiverId: null,
+            content,
+            isSeen: true
         });
     };
 
@@ -76,6 +132,23 @@ export class ChatService {
             limit,
             offset
         );
+    };
+
+    getPublicMessages = async (
+        currentUserIdStr: string,
+        rawRoom?: unknown,
+        limit = 50,
+        offset = 0
+    ) => {
+        const currentUserId = this.getObjectId(currentUserIdStr, "User");
+        const room = this.normalizePublicRoom(rawRoom);
+        const blockedIds = await this.blacklistRepository.getBlockedRelationUserIds(currentUserId);
+
+        return this.messageRepository.getPublicMessages(room, blockedIds, limit, offset);
+    };
+
+    getPublicRooms = async () => {
+        return this.messageRepository.getPublicRooms();
     };
 
     markConversationSeen = async (currentUserIdStr: string, senderUserIdStr: string) => {

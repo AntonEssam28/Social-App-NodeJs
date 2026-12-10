@@ -15,6 +15,7 @@ export const TOKENS = {
     commentController: Symbol("CommentController"),
     notificationController: Symbol("NotificationController"),
     reactionController: Symbol("ReactionController"),
+    chatController: Symbol("ChatController"),
 
     // Repositories
     userRepository: Symbol("UserRepository"),

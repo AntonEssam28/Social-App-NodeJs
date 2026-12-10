@@ -5,6 +5,7 @@ import { postRouter } from './app/post/post.route';
 import { commentRouter } from './app/comment/comment.route';
 import { notificationRouter } from './app/notification/notification.route';
 import { reactionRouter } from './app/reaction/reaction.route';
+import { chatRouter } from './app/chat/chat.route';
 
 export const router = Router();
 
@@ -14,4 +15,5 @@ router.use('/posts', postRouter);
 router.use('/comments', commentRouter);
 router.use('/notifications', notificationRouter);
 router.use('/reactions', reactionRouter);
+router.use('/chat', chatRouter);
 

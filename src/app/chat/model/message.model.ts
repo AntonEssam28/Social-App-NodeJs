@@ -1,8 +1,12 @@
 import { model, Schema, Types } from "mongoose";
 
+export type MessageScope = "private" | "public";
+
 export interface IMessage {
+    type: MessageScope;
+    room?: string | null;
     senderId: Types.ObjectId;
-    receiverId: Types.ObjectId;
+    receiverId?: Types.ObjectId | null;
     content: string;
     isSeen: boolean;
     createdAt?: Date;
@@ -11,6 +15,17 @@ export interface IMessage {
 
 const schema = new Schema<IMessage>(
     {
+        type: {
+            type: String,
+            enum: ["private", "public"],
+            default: "private",
+            required: true
+        },
+        room: {
+            type: String,
+            trim: true,
+            default: null
+        },
         senderId: {
             type: Schema.Types.ObjectId,
             ref: "User",
@@ -19,7 +34,10 @@ const schema = new Schema<IMessage>(
         receiverId: {
             type: Schema.Types.ObjectId,
             ref: "User",
-            required: true
+            default: null,
+            required: function (this: IMessage) {
+                return this.type === "private";
+            }
         },
         content: {
             type: String,
@@ -37,7 +55,8 @@ const schema = new Schema<IMessage>(
     { timestamps: true }
 );
 
-schema.index({ senderId: 1, receiverId: 1, createdAt: 1 });
-schema.index({ receiverId: 1, senderId: 1, createdAt: 1 });
+schema.index({ type: 1, senderId: 1, receiverId: 1, createdAt: 1 });
+schema.index({ type: 1, receiverId: 1, senderId: 1, createdAt: 1 });
+schema.index({ type: 1, room: 1, createdAt: 1 });
 
 export const Message = model<IMessage>("Message", schema);

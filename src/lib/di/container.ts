@@ -16,6 +16,7 @@ import { PostController } from "../../app/post/controller/post.controller";
 import { CommentController } from "../../app/comment/controller/comment.controller";
 import { NotificationController } from "../../app/notification/controller/notification.controller";
 import { ReactionController } from "../../app/reaction/controller/reaction.controller";
+import { ChatController } from "../../app/chat/controller/chat.controller";
 
 import { UserRepository } from "../../app/user/repository/user.repository";
 import { FollowRepository } from "../../app/user/repository/follow.repository";
@@ -50,6 +51,7 @@ container.registerSingleton(TOKENS.postController, PostController);
 container.registerSingleton(TOKENS.commentController, CommentController);
 container.registerSingleton(TOKENS.notificationController, NotificationController);
 container.registerSingleton(TOKENS.reactionController, ReactionController);
+container.registerSingleton(TOKENS.chatController, ChatController);
 
 // Repositories
 container.registerSingleton(TOKENS.userRepository, UserRepository);

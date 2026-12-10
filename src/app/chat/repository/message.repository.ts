@@ -22,6 +22,7 @@ export class MessageRepository extends AbstractRepository<IMessage, typeof Messa
         offset = 0
     ) {
         return Message.find({
+            type: { $ne: "public" },
             $or: [
                 { senderId: userA, receiverId: userB },
                 { senderId: userB, receiverId: userA }
@@ -33,10 +34,43 @@ export class MessageRepository extends AbstractRepository<IMessage, typeof Messa
             .lean();
     }
 
+    getPublicMessages(
+        room = "global",
+        excludedSenderIds: Types.ObjectId[] = [],
+        limit = 50,
+        offset = 0
+    ) {
+        return Message.find({
+            type: "public",
+            room,
+            ...(excludedSenderIds.length > 0 ? { senderId: { $nin: excludedSenderIds } } : {})
+        })
+            .sort({ createdAt: 1 })
+            .skip(Math.max(offset, 0))
+            .limit(Math.min(Math.max(limit, 1), 200))
+            .lean();
+    }
+
+    async getPublicRooms(): Promise<string[]> {
+        const rooms = await Message.distinct("room", {
+            type: "public",
+            room: { $ne: null }
+        });
+        const unique = new Set<string>(["global"]);
+        for (const room of rooms) {
+            if (typeof room === "string" && room.trim()) {
+                unique.add(room.trim());
+            }
+        }
+        return Array.from(unique);
+    }
+
     async getUserConversations(userId: Types.ObjectId): Promise<ConversationRecord[]> {
         return Message.aggregate<ConversationRecord>([
             {
                 $match: {
+                    type: { $ne: "public" },
+                    receiverId: { $ne: null },
                     $or: [{ senderId: userId }, { receiverId: userId }]
                 }
             },
@@ -81,7 +115,7 @@ export class MessageRepository extends AbstractRepository<IMessage, typeof Messa
 
     async markConversationAsSeen(receiverId: Types.ObjectId, senderId: Types.ObjectId) {
         const result = await Message.updateMany(
-            { senderId, receiverId, isSeen: false },
+            { type: { $ne: "public" }, senderId, receiverId, isSeen: false },
             { $set: { isSeen: true } }
         );
         return result.modifiedCount;

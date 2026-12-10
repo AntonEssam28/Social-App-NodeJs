@@ -1,5 +1,9 @@
 import { Types } from "mongoose";
-import { emitNewMessageToUsers } from "../../lib/socket/socket";
+import {
+    emitNewMessageToUsers,
+    emitPublicMessageToRoom,
+    serializeMessageDocument
+} from "../../lib/socket/socket";
 import { requireAuth, requireValidObjectId } from "../context";
 import {
     AnyRecord,
@@ -10,13 +14,21 @@ import {
 } from "./common.graphql";
 
 export const chatTypeDefs = `#graphql
+enum MessageScope {
+    private
+    public
+}
+
 """
-Direct private chat message persisted in MongoDB.
+Private 1-to-1 or public/room chat message persisted in MongoDB.
+For public messages, type = public, receiverId = null, and room defaults to "global".
 """
 type Message {
     id: ID!
+    type: MessageScope!
+    room: String
     senderId: ID!
-    receiverId: ID!
+    receiverId: ID
     sender: User
     receiver: User
     content: String!
@@ -35,17 +47,42 @@ input SendMessageInput {
     receiverId: ID!
     content: String!
 }
+
+input SendPublicMessageInput {
+    content: String!
+    room: String
+}
 `;
 
 export const chatQueryFields = `#graphql
     messageHistory(withUserId: ID!, limit: Int = 50, offset: Int = 0): [Message!]!
+    publicMessages(room: String = "global", limit: Int = 50, offset: Int = 0): [Message!]!
+    publicRooms: [String!]!
     conversations: [ConversationSummary!]!
 `;
 
 export const chatMutationFields = `#graphql
     sendMessage(input: SendMessageInput!): Message!
+    sendPrivateMessage(input: SendMessageInput!): Message!
+    sendPublicMessage(input: SendPublicMessageInput!): Message!
     markConversationSeen(withUserId: ID!): Int!
 `;
+
+async function executeSendPrivateMessage(
+    args: { input: { receiverId: string; content: string } },
+    context: any
+) {
+    const authUser = requireAuth(context);
+    requireValidObjectId(args.input?.receiverId, "receiverId");
+    const saved = await context.services.chatService.sendPrivateMessage(
+        authUser.id,
+        args.input.receiverId,
+        args.input.content
+    );
+    const plain = saved.toObject();
+    emitNewMessageToUsers(serializeMessageDocument(saved));
+    return plain;
+}
 
 export const chatResolvers: ResolverMap = {
     Query: {
@@ -65,6 +102,27 @@ export const chatResolvers: ResolverMap = {
                 );
             }),
 
+        publicMessages: (
+            _parent,
+            args: { room?: string; limit?: number; offset?: number },
+            context
+        ) =>
+            runWithErrorMapping(async () => {
+                const authUser = requireAuth(context);
+                return context.services.chatService.getPublicMessages(
+                    authUser.id,
+                    args.room ?? "global",
+                    args.limit ?? 50,
+                    args.offset ?? 0
+                );
+            }),
+
+        publicRooms: (_parent, _args, context) =>
+            runWithErrorMapping(async () => {
+                requireAuth(context);
+                return context.services.chatService.getPublicRooms();
+            }),
+
         conversations: (_parent, _args, context) =>
             runWithErrorMapping(async () => {
                 const authUser = requireAuth(context);
@@ -73,29 +131,29 @@ export const chatResolvers: ResolverMap = {
     },
 
     Mutation: {
-        sendMessage: (
+        sendMessage: (_parent, args: { input: { receiverId: string; content: string } }, context) =>
+            runWithErrorMapping(() => executeSendPrivateMessage(args, context)),
+
+        sendPrivateMessage: (
             _parent,
             args: { input: { receiverId: string; content: string } },
+            context
+        ) => runWithErrorMapping(() => executeSendPrivateMessage(args, context)),
+
+        sendPublicMessage: (
+            _parent,
+            args: { input: { content: string; room?: string | null } },
             context
         ) =>
             runWithErrorMapping(async () => {
                 const authUser = requireAuth(context);
-                requireValidObjectId(args.input?.receiverId, "receiverId");
-                const saved = await context.services.chatService.sendMessage(
+                const saved = await context.services.chatService.sendPublicMessage(
                     authUser.id,
-                    args.input.receiverId,
-                    args.input.content
+                    args.input?.content,
+                    args.input?.room ?? "global"
                 );
                 const plain = saved.toObject();
-                emitNewMessageToUsers({
-                    id: saved._id.toString(),
-                    _id: saved._id.toString(),
-                    senderId: saved.senderId.toString(),
-                    receiverId: saved.receiverId.toString(),
-                    content: saved.content,
-                    isSeen: saved.isSeen,
-                    createdAt: (saved.createdAt ?? new Date()).toISOString()
-                });
+                emitPublicMessageToRoom(serializeMessageDocument(saved));
                 return plain;
             }),
 
@@ -112,8 +170,11 @@ export const chatResolvers: ResolverMap = {
 
     Message: {
         id: (parent: AnyRecord) => resolveId(parent),
+        type: (parent: AnyRecord) => (parent.type === "public" ? "public" : "private"),
+        room: (parent: AnyRecord) => (parent.room ? String(parent.room) : null),
         senderId: (parent: AnyRecord) => String(parent.senderId),
-        receiverId: (parent: AnyRecord) => String(parent.receiverId),
+        receiverId: (parent: AnyRecord) =>
+            parent.receiverId ? String(parent.receiverId) : null,
         sender: async (parent: AnyRecord, _args, context) => {
             if (parent.sender) return parent.sender;
             const senderId = new Types.ObjectId(String(parent.senderId));
@@ -122,6 +183,7 @@ export const chatResolvers: ResolverMap = {
         },
         receiver: async (parent: AnyRecord, _args, context) => {
             if (parent.receiver) return parent.receiver;
+            if (!parent.receiverId) return null;
             const receiverId = new Types.ObjectId(String(parent.receiverId));
             const user = await context.repositories.userRepository.getOne({ _id: receiverId });
             return user ? user.toObject() : null;
